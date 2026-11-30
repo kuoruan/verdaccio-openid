@@ -6,7 +6,7 @@
 
 | 配置项                   | 类型                                                                  | 默认值                                                                | 必填 | 说明                                                                                                                                                                                               |
 | ------------------------ | --------------------------------------------------------------------- | --------------------------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `provider-host`          | `string`                                                              |                                                                       | 是   | OIDC 提供方的主机地址。`provider-type: github` 默认为 `https://github.com`，可省略；要连 GitHub Enterprise Server 就填实例地址。                                                                   |
+| `provider-host`          | `string`                                                              |                                                                       | 是   | OIDC 提供方的主机地址。`provider-type: github` 留空时默认为 `https://github.com`；要连 GitHub Enterprise Server 就填实例地址。                                                                     |
 | `configuration-uri`      | `string`                                                              |                                                                       | 否   | OIDC 提供方配置的 URI。                                                                                                                                                                            |
 | `issuer`                 | `string`                                                              |                                                                       | 否   | OIDC 提供方的 issuer。手动配置端点时使用，默认值为 `provider-host`。                                                                                                                               |
 | `authorization-endpoint` | `string`                                                              |                                                                       | 否   | 授权端点。                                                                                                                                                                                         |
@@ -50,7 +50,7 @@
 
 ### `provider-type: github`
 
-设置为 `github` 时，插件用 [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps) 登录用户，并从 [GitHub teams API](https://docs.github.com/en/rest/teams/teams#list-teams-for-the-authenticated-user) 读取用户组。GitHub 不返回 ID token，因此是带 PKCE 的 plain OAuth 2.0 流程：`provider-host` 默认为 `https://github.com`，可以省略；要连 GitHub Enterprise Server 就填实例地址。
+设置为 `github` 时，插件用 [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps) 登录用户，并从 [GitHub teams API](https://docs.github.com/en/rest/teams/teams#list-teams-for-the-authenticated-user) 读取用户组。GitHub 不返回 ID token，，因此是带 PKCE 的 OAuth 2.0 流程：`provider-host` 默认为 `https://github.com`，可以省略；要连 GitHub Enterprise Server 就填实例地址。
 
 配置步骤：
 

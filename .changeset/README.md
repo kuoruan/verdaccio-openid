@@ -48,17 +48,21 @@ the next version.
 
 ## Write a Good Summary
 
-Describe:
+Answer three questions, in this order:
 
-- what changed;
-- why it changed;
-- how users should update their configuration or usage, when applicable.
+- WHAT changed, in one or two sentences, from the user's point of view.
+- WHY it changed, only when the reason matters to the consumer.
+- HOW to update, only when existing configs or commands must change.
+  Breaking behavior changes always need migration steps with the affected
+  configuration keys, commands, or peer dependencies.
 
-Use Markdown when it improves readability. Include migration instructions for
-breaking changes and mention affected configuration keys, commands, or peer
-dependencies.
+One changeset covers one change. A new CLI flag gets its own file instead of
+riding on the feature it shipped with.
 
-Do not include internal implementation details unless they affect users.
+Write what the user gains or must do, not how the code does it: endpoint
+shapes, cache formats, renamed internals, and dropped dependencies stay out
+unless they change what the user configures. New features point at the docs
+for setup instead of repeating them.
 
 ## What Needs a Changeset?
 

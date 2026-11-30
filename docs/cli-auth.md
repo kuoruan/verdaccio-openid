@@ -32,7 +32,7 @@ The plugin serves three login paths. The CLI only uses the third one.
 | 2   | npm Web Authn login  | `npm login --auth-type=web` (npm 8.14+) | `POST /-/v1/login` → `GET /-/v1/done`                                        | npm polls `doneUrl` until the server reports the token.                                         |
 | 3   | Plugin CLI login     | `npx verdaccio-openid` (this repo)      | `POST /-/v1/login` → `GET /-/v1/done`                                        | Same protocol as path 2; the CLI polls `doneUrl` and writes `.npmrc`. No local callback server. |
 
-An older, fourth path exists only on the server: `GET /-/oauth/authorize/cli` + `GET /-/oauth/callback/cli` (`CliFlow`), which used to redirect the token to a loopback callback server started by CLI `0.20.0` and older. That client verified nothing about the callback sender, and the server no longer signs a token for it: both routes answer `400` with an upgrade message. They stay registered so an old CLI or a bookmark gets an explanation instead of a `404`.
+An older, fourth path exists only on the server: `GET /-/oauth/authorize/cli` + `GET /-/oauth/callback/cli` (`CliFlow`), which used to redirect the token to a loopback callback server started by CLI `0.20.0` and older. That client verified nothing about the callback sender, and the server no longer signs a token for it. Requests from the ports those CLIs listened on are redirected back there with an error status so the waiting CLI prints the notice and exits; anything else answers `400` with the upgrade message. They stay registered so an old CLI or a bookmark gets an explanation instead of a `404`.
 
 ## Upgrading from a CLI `0.20.0` or older
 
@@ -50,12 +50,12 @@ Use the CLI flow when npm cannot run its own Web Authn login, such as with npm v
 
 ## Compatibility
 
-| CLI                                      | Server              | Result                                                                                                                                                       |
-| ---------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| new (`web-login`)                        | `0.14.0` or newer   | Works: `/-/v1/login` answers since `0.14.0`, no lockstep upgrade.                                                                                            |
-| new (`web-login`)                        | older than `0.14.0` | Fails: the endpoint does not exist; upgrade the server.                                                                                                      |
-| old (`0.20.0` and older, local callback) | `0.21.0` or newer   | Fails: both loopback routes answer with an upgrade message and never redirect a token. Upgrade the CLI to `0.21.0` or newer (`npx verdaccio-openid@latest`). |
+| CLI                                      | Server              | Result                                                                                                                                                      |
+| ---------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| new (`web-login`)                        | `0.14.0` or newer   | Works: `/-/v1/login` answers since `0.14.0`, no lockstep upgrade.                                                                                           |
+| new (`web-login`)                        | older than `0.14.0` | Fails: the endpoint does not exist; upgrade the server.                                                                                                     |
+| old (`0.20.0` and older, local callback) | `0.21.0` or newer   | Fails: both loopback routes answer with an upgrade notice and never redirect a token. Upgrade the CLI to `0.21.0` or newer (`npx verdaccio-openid@latest`). |
 
 This table describes the current server release. Servers `0.14.0`–`0.20.x` still serve the old loopback flow, so an old CLI keeps working there — but that pairing keeps the flaw this upgrade closes: the old client accepts any callback sender.
 
-A server that receives the old `?port=N` request answers `400 This login flow is no longer supported: CLI 0.20.0 and older must upgrade to 0.21.0 or newer (npx verdaccio-openid@latest).`.
+A server that receives the old `?port=N` request sends the waiting CLI back to its loopback port with an error status, or answers `400` with the upgrade message when the port is not one those CLIs used.

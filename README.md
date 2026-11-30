@@ -79,13 +79,13 @@ See [Configuration](docs/configuration.md) for the full option list.
 
 Configure these in your OIDC provider:
 
-| Flow                                           | Callback URL                                       |
-| ---------------------------------------------- | -------------------------------------------------- |
-| Web Authn                                      | `https://your-registry.com/-/oauth/callback/authn` |
-| Web UI                                         | `https://your-registry.com/-/oauth/callback`       |
-| CLI (legacy CLI ≤0.20, only with server ≤0.20) | `https://your-registry.com/-/oauth/callback/cli`   |
+| Flow                   | Callback URL                                       |
+| ---------------------- | -------------------------------------------------- |
+| Web Authn              | `https://your-registry.com/-/oauth/callback/authn` |
+| Web UI                 | `https://your-registry.com/-/oauth/callback`       |
+| CLI (legacy CLI ≤0.20) | `https://your-registry.com/-/oauth/callback/cli`   |
 
-On server `0.21.0` and newer the legacy CLI routes only answer `400` with an upgrade notice, so this callback never needs to be configured at the provider.
+On server `0.21.0` and newer the legacy CLI routes only answer with an upgrade notice, so this callback never needs to be configured at the provider.
 
 ## Authentication
 

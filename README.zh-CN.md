@@ -79,13 +79,13 @@ auth:
 
 在 OIDC 提供方中配置这些回调地址：
 
-| 流程                                      | 回调地址                                           |
-| ----------------------------------------- | -------------------------------------------------- |
-| Web Authn                                 | `https://your-registry.com/-/oauth/callback/authn` |
-| Web UI                                    | `https://your-registry.com/-/oauth/callback`       |
-| CLI（旧版 CLI ≤0.20，且仅限服务端 ≤0.20） | `https://your-registry.com/-/oauth/callback/cli`   |
+| 流程                  | 回调地址                                           |
+| --------------------- | -------------------------------------------------- |
+| Web Authn             | `https://your-registry.com/-/oauth/callback/authn` |
+| Web UI                | `https://your-registry.com/-/oauth/callback`       |
+| CLI（旧版 CLI ≤0.20） | `https://your-registry.com/-/oauth/callback/cli`   |
 
-服务端 `0.21.0` 及之后版本中，旧 CLI 路由只返回 `400` 升级提示，无需在 OIDC 提供方配置该回调。
+服务端 `0.21.0` 及之后版本中，旧 CLI 路由只返回升级提示，无需在 OIDC 提供方配置该回调。
 
 ## 认证
 
