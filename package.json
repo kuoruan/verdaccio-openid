@@ -125,6 +125,9 @@
     },
     "node-persist": {
       "optional": true
+    },
+    "verdaccio": {
+      "optional": true
     }
   },
   "engines": {
