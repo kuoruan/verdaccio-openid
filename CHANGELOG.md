@@ -1,5 +1,23 @@
 # verdaccio-openid
 
+## 0.21.0
+
+_Released 2026-11-30_
+
+### Minor Changes
+
+- Logins are bound to the browser that started them.
+- Add `--no-proxy` to connect without environment proxies and `--unsafe-urls` to skip the URL checks on the returned login and token URLs. Use `--unsafe-urls` only with a trusted registry. TLS certificate verification stays enabled.
+- Log in through npm's own web protocol instead of a local callback server. This works against servers since `0.14.0`. CLI `0.20.0` and older must upgrade with `npx verdaccio-openid@latest`.
+- Support logging in with GitHub (`provider-type: github`), including GitHub Enterprise Server. See the configuration docs for the OAuth App setup; `authorized-groups` uses `organization/slug`, and `provider-host` may be left out for github.com.
+- Match GitLab groups by their full path rather than by name. A group configured as `backend` that lives inside `team` has to become `team/backend` in `authorized-groups` and `group-users`, both in the `auth` and the `middlewares` sections.
+
+### Patch Changes
+
+- When GitHub refuses a login, the error page now says what happened and suggests going back to try again, instead of reporting a missing authorization code.
+- Check that a github.com login response carries the expected issuer (`provider-type: github`). A callback with a missing or unexpected `iss` is now rejected instead of exchanging its code. Enterprise Server responses skip this check.
+- Upgrade the Redis driver to ioredis v6 (RESP3 by default). No configuration change is needed; the stored data format is unchanged.
+
 ## 0.20.0
 
 _Released 2026-11-24_

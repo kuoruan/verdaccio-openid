@@ -1,5 +1,23 @@
 # verdaccio-openid
 
+## v0.21.0
+
+_发布于 2026-11-30_
+
+### Minor Changes
+
+- 登录绑定到发起它的浏览器。
+- 新增 `--no-proxy`（忽略代理环境变量直接连接）与 `--unsafe-urls`（跳过对返回的登录与 token URL 的检查）。`--unsafe-urls` 仅用于信任的 registry。TLS 证书验证仍然启用。
+- 改走 npm 自身的 Web 协议登录，不再使用本地回调服务器。这对 `0.14.0` 及之后的服务端直接可用。CLI `0.20.0` 及更早版本请用 `npx verdaccio-openid@latest` 升级。
+- 支持用 GitHub 登录（`provider-type: github`），含 GitHub Enterprise Server。OAuth App 的创建见配置文档；`authorized-groups` 写成 `organization/slug`，连 github.com 时可省略 `provider-host`。
+- GitLab 组按完整路径而非组名匹配。位于 `team` 下、配置为 `backend` 的组，需要在 `auth` 与 `middlewares` 两个 section 的 `authorized-groups` 和 `group-users` 里都改成 `team/backend`。
+
+### Patch Changes
+
+- GitHub 拒绝登录时，错误页现在会说明登录未完成并建议返回重试，而不再报缺少授权码。
+- 校验 github.com 登录响应的签发方（`provider-type: github`）：缺少 `iss` 或签发方不符的回调现在会被拒绝，不再拿它的授权码去换 token。企业版实例的响应跳过此检查。
+- Redis 驱动升级到 ioredis v6（默认 RESP3）。无需改配置，存储的数据格式不变。
+
 ## v0.20.0
 
 _发布于 2026-11-24_
