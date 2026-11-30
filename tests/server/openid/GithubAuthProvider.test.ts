@@ -205,6 +205,23 @@ describe("GithubAuthProvider", () => {
       expect(requests).toContain(`${ghe}/api/v3/user/teams?per_page=100&page=1`);
     });
 
+    it("skips the issuer check without a documented GHES value", async () => {
+      const provider = ghesProvider("https://github.example.com");
+
+      server.use(
+        http.post("https://github.example.com/login/oauth/access_token", async () =>
+          HttpResponse.json({ access_token: "gho-access", token_type: "bearer" }),
+        ),
+        http.get("https://github.example.com/api/v3/user", () => HttpResponse.json(account)),
+        http.get("https://github.example.com/api/v3/user/teams", () => HttpResponse.json(teams)),
+      );
+
+      await expect(provider.getToken(await callback("?state=state&code=the-code"))).resolves.toEqual({
+        accessToken: "gho-access",
+        subject: "12345",
+      });
+    });
+
     it("keeps the api.github.com base for github.com", async () => {
       const provider = ghesProvider("https://github.com/");
 
@@ -217,7 +234,11 @@ describe("GithubAuthProvider", () => {
 
   describe("getToken", () => {
     it("exchanges the code with the stored verifier and returns the account id", async () => {
-      await expect(provider.getToken(await callback("?state=flow-state&code=the-code"))).resolves.toEqual({
+      await expect(
+        provider.getToken(
+          await callback("?state=flow-state&code=the-code&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth"),
+        ),
+      ).resolves.toEqual({
         accessToken: "gho-access",
         subject: "12345",
       });
@@ -231,35 +252,45 @@ describe("GithubAuthProvider", () => {
     });
 
     it("consumes the state before exchanging the code", async () => {
-      await provider.getToken(await callback("?state=flow-state&code=the-code"));
+      await provider.getToken(
+        await callback("?state=flow-state&code=the-code&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth"),
+      );
 
       expect(stateCalls).toEqual(["get:flow-state", "delete:flow-state"]);
     });
 
     it("rejects a callback without a state", async () => {
-      await expect(provider.getToken(await callback("?code=the-code"))).rejects.toThrow(ERRORS.NO_STATE);
+      await expect(
+        provider.getToken(await callback("?code=the-code&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth")),
+      ).rejects.toThrow(ERRORS.NO_STATE);
       expect(requests).toEqual([]);
     });
 
     it("rejects a state it did not issue without calling GitHub", async () => {
       vi.mocked(store.getOpenIDState).mockReturnValue(undefined);
 
-      await expect(provider.getToken(await callback("?state=replayed&code=the-code"))).rejects.toThrow(
-        ERRORS.STATE_NOT_FOUND,
-      );
+      await expect(
+        provider.getToken(await callback("?state=replayed&code=the-code&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth")),
+      ).rejects.toThrow(ERRORS.STATE_NOT_FOUND);
       expect(requests).toEqual([]);
       expect(store.deleteOpenIDState).not.toHaveBeenCalled();
     });
 
     it("rejects a callback without a code", async () => {
-      await expect(provider.getToken(await callback("?state=flow-state"))).rejects.toThrow(ERRORS.NO_CODE);
+      await expect(
+        provider.getToken(await callback("?state=flow-state&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth")),
+      ).rejects.toThrow(ERRORS.NO_CODE);
       expect(requests).toEqual([]);
       expect(stateCalls).toEqual([]);
     });
 
     it("rejects a denied login without touching the state store", async () => {
       await expect(
-        provider.getToken(await callback("?error=access_denied&error_description=forged&state=flow-state")),
+        provider.getToken(
+          await callback(
+            "?error=access_denied&error_description=forged&state=flow-state&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth",
+          ),
+        ),
       ).rejects.toThrow(ERRORS.GITHUB_ACCESS_DENIED);
       expect(requests).toEqual([]);
       expect(stateCalls).toEqual([]);
@@ -267,24 +298,60 @@ describe("GithubAuthProvider", () => {
 
     it("rejects other provider errors without echoing the description", async () => {
       await expect(
-        provider.getToken(await callback("?error=server_error&error_description=forged&state=flow-state")),
+        provider.getToken(
+          await callback(
+            "?error=server_error&error_description=forged&state=flow-state&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth",
+          ),
+        ),
       ).rejects.toThrow(ERRORS.GITHUB_AUTHORIZATION_FAILED);
+    });
+
+    it("accepts the github.com response issuer", async () => {
+      await expect(
+        provider.getToken(
+          await callback("?state=flow-state&code=the-code&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth"),
+        ),
+      ).resolves.toEqual({ accessToken: "gho-access", subject: "12345" });
+    });
+
+    it.each([
+      ["without an issuer"],
+      ["with an empty issuer", "&iss="],
+      ["with a wrong issuer", "&iss=https%3A%2F%2Fevil.example.com"],
+    ])("rejects a github.com response %s without calling GitHub", async (_label, suffix = "") => {
+      await expect(provider.getToken(await callback(`?state=flow-state&code=the-code${suffix}`))).rejects.toThrow(
+        ERRORS.GITHUB_AUTHORIZATION_FAILED,
+      );
+      expect(requests).toEqual([]);
+      expect(stateCalls).toEqual([]);
+    });
+
+    it("rejects a github.com error response with an unexpected issuer", async () => {
+      await expect(
+        provider.getToken(await callback("?error=server_error&state=flow-state&iss=https%3A%2F%2Fevil.example.com")),
+      ).rejects.toThrow(ERRORS.GITHUB_AUTHORIZATION_FAILED);
+      expect(requests).toEqual([]);
+      expect(stateCalls).toEqual([]);
     });
 
     it("rejects a token response without an access token", async () => {
       tokenResponse = () => HttpResponse.json({ error: "bad_verification_code" });
 
-      await expect(provider.getToken(await callback("?state=flow-state&code=the-code"))).rejects.toThrow(
-        ERRORS.TOKEN_EXCHANGE_FAILED,
-      );
+      await expect(
+        provider.getToken(
+          await callback("?state=flow-state&code=the-code&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth"),
+        ),
+      ).rejects.toThrow(ERRORS.TOKEN_EXCHANGE_FAILED);
     });
 
     it("rejects a refused token request", async () => {
       tokenResponse = () => new HttpResponse(null, { status: 400 });
 
-      await expect(provider.getToken(await callback("?state=flow-state&code=the-code"))).rejects.toThrow(
-        ERRORS.TOKEN_EXCHANGE_FAILED,
-      );
+      await expect(
+        provider.getToken(
+          await callback("?state=flow-state&code=the-code&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth"),
+        ),
+      ).rejects.toThrow(ERRORS.TOKEN_EXCHANGE_FAILED);
     });
   });
 

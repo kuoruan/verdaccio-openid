@@ -3,7 +3,7 @@ import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { ERRORS } from "@/server/constants";
-import { getGithubTeams, getGithubUser } from "@/server/openid/provider/github";
+import { getGithubTeams, getGithubUser, resolveGithubEndpoints } from "@/server/openid/provider/github";
 
 const apiBase = "https://api.github.com";
 const userPath = `${apiBase}/user`;
@@ -44,6 +44,24 @@ function recordRequest(request: { url: string; headers: Headers }): URL {
 function linkTo(page: number): string {
   return `<${teamsPath}?per_page=100&page=${String(page)}>; rel="next"`;
 }
+
+describe("resolveGithubEndpoints", () => {
+  it("derives the github.com issuer from RFC 9207", () => {
+    expect(resolveGithubEndpoints("https://github.com")).toEqual({
+      loginHost: "https://github.com",
+      apiBase: "https://api.github.com",
+      issuer: "https://github.com/login/oauth",
+    });
+  });
+
+  it("leaves the GHES issuer unknown without a documented value", () => {
+    expect(resolveGithubEndpoints("https://github.example.com/")).toEqual({
+      loginHost: "https://github.example.com",
+      apiBase: "https://github.example.com/api/v3",
+      issuer: null,
+    });
+  });
+});
 
 describe("getGithubUser", () => {
   it("returns the account id and login", async () => {

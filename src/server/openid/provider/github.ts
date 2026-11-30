@@ -20,6 +20,11 @@ export interface GithubEndpoints {
   loginHost: string;
   /** Where the REST API lives: `api.github.com` or the instance `/api/v3`. */
   apiBase: string;
+  /**
+   * The RFC 9207 response issuer, known only for github.com. GHES may send
+   * its own, but no documented value exists to check against, so it is null.
+   */
+  issuer: string | null;
 }
 
 /**
@@ -31,16 +36,16 @@ export interface GithubEndpoints {
  * verdaccio-github-oauth-ui `enterprise-origin`).
  *
  * @param host the configured provider host, with or without a trailing slash
- * @returns the login host and the API base for that host
+ * @returns the login host, the API base, and the response issuer (github.com only) for that host
  */
 export function resolveGithubEndpoints(host: string): GithubEndpoints {
   const loginHost = stripTrailingSlashes(host);
 
   if (loginHost === githubProviderHost) {
-    return { loginHost, apiBase: "https://api.github.com" };
+    return { loginHost, apiBase: "https://api.github.com", issuer: "https://github.com/login/oauth" };
   }
 
-  return { loginHost, apiBase: `${loginHost}/api/v3` };
+  return { loginHost, apiBase: `${loginHost}/api/v3`, issuer: null };
 }
 
 export interface GithubUser {

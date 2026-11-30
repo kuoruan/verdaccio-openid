@@ -77,11 +77,12 @@ export class GithubAuthProvider implements AuthProvider {
   }
 
   /**
-   * Exchange the code in a callback request for an access token.
+   * Exchange the authorization code in a GitHub callback for an access token.
    *
    * @param callbackRequest the request GitHub redirected to
    * @returns the token and the id of the account it belongs to
-   * @throws {URIError} when GitHub refused the login, or the callback carries no state, no code, or a state this provider did not issue
+   * @throws {URIError} when GitHub refused the login, the issuer mismatches,
+   * or the callback carries no usable state or code
    */
   async getToken(callbackRequest: Request): Promise<TokenInfo> {
     const url = getFullUrl(this.config.urlPrefix, callbackRequest);
@@ -93,11 +94,16 @@ export class GithubAuthProvider implements AuthProvider {
       url.searchParams.has("state"),
     );
 
+    // RFC 9207 covers error responses too, so the issuer goes first. Only
+    // github.com has a documented value; GHES skips the check.
+    if (this.endpoints.issuer && url.searchParams.get("iss") !== this.endpoints.issuer) {
+      throw new URIError(ERRORS.GITHUB_AUTHORIZATION_FAILED);
+    }
+
     const errorCode = url.searchParams.get("error");
 
     if (errorCode) {
-      // Only the error code selects the message. The description rides in the
-      // callback query, so anyone can forge it; it is never shown or logged.
+      // Only the error code selects the message; the description is forgeable.
       debug("GitHub returned error code: %s", errorCode);
 
       throw new URIError(

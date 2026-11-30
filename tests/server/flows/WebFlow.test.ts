@@ -318,10 +318,10 @@ describe("WebFlow with the GitHub provider", () => {
     const callbackRes = fakeResponse();
     await flow.callback(
       {
-        query: { state: flowState, code: "the-code" },
+        query: { state: flowState, code: "the-code", iss: "https://github.com/login/oauth" },
         headers: { host: "registry.example.com", cookie: `${LOGIN_COOKIE_NAMES.ui}=${flowState}` },
         protocol: "https",
-        url: `/-/oauth/callback?state=${flowState}&code=the-code`,
+        url: `/-/oauth/callback?state=${flowState}&code=the-code&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth`,
       } as any,
       callbackRes as any,
       (() => {}) as any,
