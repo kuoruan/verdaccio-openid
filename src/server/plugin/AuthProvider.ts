@@ -23,6 +23,7 @@ export interface ProviderUser {
 
 export enum ProviderType {
   Gitlab = "gitlab",
+  Github = "github",
 }
 
 /** The OpenID provider operations the plugin needs. */

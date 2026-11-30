@@ -6,19 +6,19 @@
 
 | 配置项                   | 类型                                                                  | 默认值                                                                | 必填 | 说明                                                                                                                                                                                               |
 | ------------------------ | --------------------------------------------------------------------- | --------------------------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `provider-host`          | `string`                                                              |                                                                       | 是   | OIDC 提供方的主机地址。                                                                                                                                                                            |
+| `provider-host`          | `string`                                                              |                                                                       | 是   | OIDC 提供方的主机地址。`provider-type: github` 默认为 `https://github.com`，可省略；要连 GitHub Enterprise Server 就填实例地址。                                                                   |
 | `configuration-uri`      | `string`                                                              |                                                                       | 否   | OIDC 提供方配置的 URI。                                                                                                                                                                            |
 | `issuer`                 | `string`                                                              |                                                                       | 否   | OIDC 提供方的 issuer。手动配置端点时使用，默认值为 `provider-host`。                                                                                                                               |
 | `authorization-endpoint` | `string`                                                              |                                                                       | 否   | 授权端点。                                                                                                                                                                                         |
 | `token-endpoint`         | `string`                                                              |                                                                       | 否   | Token 端点。                                                                                                                                                                                       |
 | `userinfo-endpoint`      | `string`                                                              |                                                                       | 否   | 用户信息端点。                                                                                                                                                                                     |
 | `jwks-uri`               | `string`                                                              |                                                                       | 否   | JWKS URI。                                                                                                                                                                                         |
-| `scope`                  | `string`                                                              | `openid`                                                              | 否   | OIDC 作用域。                                                                                                                                                                                      |
+| `scope`                  | `string`                                                              | `openid`（`github` 为 `read:org`）                                    | 否   | OIDC 作用域。`provider-type: github` 不接受 `openid` 与 `offline_access`。                                                                                                                         |
 | `client-id`              | `string`                                                              |                                                                       | 是   | OIDC 提供方的客户端 ID。                                                                                                                                                                           |
 | `client-secret`          | `string`                                                              |                                                                       | 是   | OIDC 提供方的客户端密钥。                                                                                                                                                                          |
 | `username-claim`         | `string`                                                              | `sub`                                                                 | 否   | 从 ID token 或 userinfo 端点获取用户名的 claim。                                                                                                                                                   |
 | `groups-claim`           | `string`                                                              |                                                                       | 否   | 从 ID token 或 userinfo 端点获取用户组的 claim。                                                                                                                                                   |
-| `provider-type`          | `string`                                                              |                                                                       | 否   | 获取用户组的提供方类型。支持：`gitlab`。                                                                                                                                                           |
+| `provider-type`          | `string`                                                              |                                                                       | 否   | 登录协议与组来源。支持：`gitlab`、`github`。详见 [`provider-type: github`](#provider-type-github)。                                                                                                |
 | `store-type`             | `"in-memory"` \| `"redis"` \| `"file"` \| `"dynamodb"` \| `"mongodb"` | `in-memory`                                                           | 否   | OIDC 状态和缓存的存储后端。详见 [存储配置](store-config.md)。                                                                                                                                      |
 | `store-config`           | `string` \| `object`                                                  | —（不设置时按后端内置默认值：状态 60 秒过期，用户信息/组缓存 5 分钟） | 否   | 存储后端配置。`file` 必须在此提供 `dir`，`dynamodb` 必须提供 `tableName` + `region`；`mongodb` 可改由 `VERDACCIO_OPENID_STORE_CONFIG_URI` 提供 `uri`。详见 [存储配置](store-config.md)。           |
 | `keep-passwd-login`      | `boolean`                                                             | 自动检测                                                              | 否   | 保留 htpasswd 登录对话框。详见 [keep-passwd-login](#keep-passwd-login)。                                                                                                                           |
@@ -47,6 +47,33 @@
 - 组按**完整路径**匹配（`team/backend`，顶层组则用 `backend`），它全局唯一。
   组名称并不唯一：任何可以创建组的人都能把自己的组命名成他并不属于的组，
   因此 `authorized-groups` 与 `group-users` 的键应填完整路径。
+
+### `provider-type: github`
+
+设置为 `github` 时，插件用 [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps) 登录用户，并从 [GitHub teams API](https://docs.github.com/en/rest/teams/teams#list-teams-for-the-authenticated-user) 读取用户组。GitHub 不返回 ID token，因此是带 PKCE 的 plain OAuth 2.0 流程：`provider-host` 默认为 `https://github.com`，可以省略；要连 GitHub Enterprise Server 就填实例地址。
+
+配置步骤：
+
+1. 在拥有该 registry 的组织（或账号）下创建 OAuth App，把 **Authorization callback URL** 填成 `<你的 registry 网址>/-/oauth/callback`。
+2. 把它的 **Client ID** 与 **Client secret** 填入 `client-id` 与 `client-secret`（`read:org` 为默认值，一般保持不变即可）。
+3. 如果组织限制了第三方应用或启用了 SAML SSO，需要在组织侧批准该 App，否则团队读取会被拒绝。
+
+```yaml
+auth:
+  openid:
+    provider-type: github
+    client-id: your-client-id
+    client-secret: your-client-secret
+    authorized-groups:
+      - acme/front-end
+```
+
+说明：
+
+- 组是 `organization/slug`（`acme/front-end`），不是团队显示名称：显示名称不唯一也不保留，而 slug 是组织与团队 URL 用的标识。读取的是用户直接归属的团队，GitHub 不返回从父团队继承来的团队，因此不会命中。
+- 用户名为 GitHub login，subject 为数字账号 id，改名后仍不变。GitHub 既不发 ID token 也不发 refresh token，因此 `scope` 不能包含 `openid` 或 `offline_access`，`username-claim` 与 `groups-claim` 会被忽略。
+- GitHub token 不过期。安全模式为 AES legacy token 时，npm token 携带 GitHub token，每次请求都会走缓存重新读取账号与团队，因此 GitHub 授权被撤销后至多在缓存有效期（默认 5 分钟）内继续有效。
+- GitHub Enterprise Server：把 `provider-host` 填成实例地址（例如 `https://github.example.com`）。OAuth 端点仍在实例本身，REST API 走它的 `/api/v3`。维护者没有实例可验证，若你的版本行为不同请反馈。
 
 ## `keep-passwd-login`
 

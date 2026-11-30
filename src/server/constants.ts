@@ -77,7 +77,12 @@ export const ERRORS = {
   CONFIGURATION_DISCOVERY_RETRY_LATER: "OpenID configuration discovery is cooling down after a recent failure",
   PROVIDER_HOST_NOT_SET: "Provider host is not set",
   NO_STATE: "No state provided in the request",
+  NO_CODE: "No authorization code provided in the request",
   STATE_NOT_FOUND: "The login state is unknown, already used, or expired",
+  TOKEN_EXCHANGE_FAILED: "The provider rejected the authorization code.",
+  GITHUB_USER_FAILED: "Could not read the GitHub user.",
+  GITHUB_TEAMS_FORBIDDEN:
+    "GitHub refused the teams request. Check that the app asks for read:org and that the organization has approved it.",
   NO_ACCESS_TOKEN_RETURNED: `No "access_token" was returned from the provider`,
   NO_ID_TOKEN_RETURNED: `"openid" scope is requested but no "id_token" was returned from the provider`,
   ID_TOKEN_NOT_FOUND: "No id_token found in the tokens",

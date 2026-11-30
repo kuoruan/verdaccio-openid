@@ -6,11 +6,14 @@ import {
   isNonEmptyString,
   isNull,
   isObject,
+  isHttpUrl,
   isPlainObject,
+  parseUrl,
   isStringArray,
   isUndefOrNull,
   isUndefined,
   mergeDeep,
+  readJsonObject,
   redactUrlCredentials,
   resolveProxyConfig,
   safeJsonParse,
@@ -355,5 +358,64 @@ describe("STORE_VALUE_LABELS", () => {
       webAuthn: "webauthn token",
       loginResult: "login result",
     });
+  });
+});
+
+describe("readJsonObject", () => {
+  const message = "unexpected";
+
+  function jsonResponse(body: unknown): Response {
+    return { json: async () => body } as Response;
+  }
+
+  it("returns a plain object body", async () => {
+    await expect(readJsonObject(jsonResponse({ token: "x" }), message)).resolves.toEqual({ token: "x" });
+  });
+
+  it.each([[null], [[]], ["token"], [42]])("rejects the non-object body %j", async (body) => {
+    await expect(readJsonObject(jsonResponse(body), message)).rejects.toThrow(message);
+  });
+
+  it("rejects a body that does not parse", async () => {
+    const broken = { json: async () => Promise.reject(new SyntaxError("bad json")) } as unknown as Response;
+
+    await expect(readJsonObject(broken, message)).rejects.toThrow(message);
+  });
+});
+
+describe("parseUrl", () => {
+  it("returns the parsed URL", () => {
+    expect(parseUrl("https://registry.example.com/")?.href).toBe("https://registry.example.com/");
+  });
+
+  it("resolves a relative input against the base", () => {
+    expect(parseUrl("/-/v1/login", "https://registry.example.com/")?.href).toBe(
+      "https://registry.example.com/-/v1/login",
+    );
+  });
+
+  it("returns undefined for an unparsable value", () => {
+    expect(parseUrl("https://")).toBeUndefined();
+    expect(parseUrl("http://[::1")).toBeUndefined();
+  });
+
+  it("returns undefined when the base does not parse", () => {
+    expect(parseUrl("/-/v1/login", "https://")).toBeUndefined();
+  });
+
+  it("resets a leading-slash input to the host root instead of appending", () => {
+    expect(parseUrl("/user", "https://ghe.example.com/api/v3")?.href).toBe("https://ghe.example.com/user");
+  });
+});
+
+describe("isHttpUrl", () => {
+  it("accepts http and https", () => {
+    expect(isHttpUrl(parseUrl("http://registry.example.com/")!)).toBe(true);
+    expect(isHttpUrl(parseUrl("https://registry.example.com/")!)).toBe(true);
+  });
+
+  it("rejects anything else", () => {
+    expect(isHttpUrl(parseUrl("ftp://registry.example.com/")!)).toBe(false);
+    expect(isHttpUrl(parseUrl("file:///etc/passwd")!)).toBe(false);
   });
 });

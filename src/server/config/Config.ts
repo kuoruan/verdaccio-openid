@@ -3,6 +3,7 @@ import type { Config, PackageList, Security } from "@verdaccio/types";
 import { boolean, mixed, object, Schema, string } from "yup";
 
 import { plugin, pluginKey } from "@/constants";
+import { githubDefaultScope, githubForbiddenScopes, githubProviderHost } from "./constants";
 import { ProviderType } from "@/server/plugin/AuthProvider";
 import {
   type DynamoConfig,
@@ -116,15 +117,29 @@ export default class ParsedPluginConfig implements ConfigHolder {
     return this.verdaccioConfig.url_prefix ?? "";
   }
 
-  public get providerHost() {
-    return this.getConfigValue<string>("provider-host", string().url().required());
+  /**
+   * The provider host.
+   *
+   * The GitHub flow accepts github.com or a GitHub Enterprise Server host; it
+   * may be left out for github.com, while every other provider must state it.
+   */
+  public get providerHost(): string {
+    const schema = string()
+      .url()
+      .matches(/^https?:\/\//);
+
+    if (this.providerType === ProviderType.Github) {
+      return this.getConfigValue<string | undefined>("provider-host", schema.optional()) ?? githubProviderHost;
+    }
+
+    return this.getConfigValue<string>("provider-host", schema.required());
   }
 
   public get providerType() {
     return this.getConfigValue<ProviderType | undefined>(
       "provider-type",
       string()
-        .oneOf([ProviderType.Gitlab] satisfies ProviderType[])
+        .oneOf([ProviderType.Gitlab, ProviderType.Github] satisfies ProviderType[])
         .optional(),
     );
   }
@@ -153,8 +168,26 @@ export default class ParsedPluginConfig implements ConfigHolder {
     return this.getConfigValue<string | undefined>("jwks-uri", string().url().optional());
   }
 
-  public get scope() {
-    return this.getConfigValue<string | undefined>("scope", string().optional()) ?? "openid";
+  /**
+   * The scopes to ask the provider for.
+   *
+   * GitHub issues no ID token and no refresh token, so the default asks for the
+   * team list instead, and a scope this flow cannot honour is rejected here
+   * rather than failing half-way through a login.
+   */
+  public get scope(): string {
+    if (this.providerType !== ProviderType.Github) {
+      return this.getConfigValue<string | undefined>("scope", string().optional()) ?? "openid";
+    }
+
+    const scope = this.getConfigValue<string | undefined>("scope", string().optional()) ?? githubDefaultScope;
+    const rejected = scope.split(/\s+/).filter((scheme) => githubForbiddenScopes.includes(scheme));
+
+    if (rejected.length > 0) {
+      handleValidationError(new Error(`cannot request ${rejected.join(" or ")} from GitHub`), "scope");
+    }
+
+    return scope;
   }
 
   public get clientId() {

@@ -1,7 +1,7 @@
 import process from "node:process";
 
 import { plugin } from "@/constants";
-import { isNonEmptyString, isUndefined, stripTrailingSlashes } from "@/utils";
+import { isHttpUrl, isNonEmptyString, isUndefined, parseUrl, stripTrailingSlashes } from "@/utils";
 
 import logger from "./logger";
 import { cliErrorMessage } from "./response";
@@ -46,13 +46,12 @@ export function validateRegistry(cliRegistry?: unknown): string {
     }
     registry = isUndefined(cliRegistry) ? getNpmRegistry() : stripTrailingSlashes(cliRegistry.trim());
 
-    let url: URL;
-    try {
-      url = new URL(registry);
-    } catch {
+    const url = parseUrl(registry);
+
+    if (!url) {
       throw new Error("The registry URL is not valid.");
     }
-    if (url.protocol !== "http:" && url.protocol !== "https:") {
+    if (!isHttpUrl(url)) {
       throw new Error("The registry must use HTTP or HTTPS.");
     }
     isPublic = isPublicRegistry(url);

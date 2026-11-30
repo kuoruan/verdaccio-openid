@@ -2,6 +2,7 @@ import { defaultSecurity } from "@verdaccio/config";
 import type { Config } from "@verdaccio/types";
 
 import ParsedPluginConfig from "@/server/config/Config";
+import logger from "@/server/logger";
 import { ProviderType } from "@/server/plugin/AuthProvider";
 import { StoreType } from "@/server/store/Store";
 
@@ -320,5 +321,102 @@ describe("Invalid ParsedPluginConfig", () => {
     );
 
     expect(() => config.authorizedGroups).toThrow("process.exit called");
+  });
+});
+
+describe("GitHub provider config", () => {
+  const githubConfig = { ...mockConfig, "provider-type": ProviderType.Github };
+
+  it("defaults the host to github.com and the scope to the teams scope", () => {
+    const config = new ParsedPluginConfig({ ...githubConfig, "provider-host": undefined as any }, mockVerdaccioConfig);
+
+    expect(config.providerHost).toBe("https://github.com");
+    expect(config.scope).toBe("read:org");
+  });
+
+  it.each([[""], ["//github.com"], ["ftp://github.com"]])(
+    "rejects the provider host %s, which cannot serve the GitHub flow",
+    (host) => {
+      vi.spyOn(process, "exit").mockImplementation(() => {
+        throw new Error("process.exit called");
+      });
+
+      try {
+        const config = new ParsedPluginConfig({ ...githubConfig, "provider-host": host }, mockVerdaccioConfig);
+
+        expect(() => config.providerHost).toThrow("process.exit called");
+      } finally {
+        vi.restoreAllMocks();
+      }
+    },
+  );
+
+  it("accepts github.com with a trailing slash", () => {
+    const config = new ParsedPluginConfig(
+      { ...githubConfig, "provider-host": "https://github.com/" },
+      mockVerdaccioConfig,
+    );
+
+    expect(config.providerHost.replace(/\/+$/, "")).toBe("https://github.com");
+  });
+
+  it("keeps a configured scope that the flow can honour", () => {
+    const config = new ParsedPluginConfig({ ...githubConfig, scope: "read:org read:user" }, mockVerdaccioConfig);
+
+    expect(config.scope).toBe("read:org read:user");
+  });
+
+  it("keeps the openid default for the other providers", () => {
+    const config = new ParsedPluginConfig(mockConfig, mockVerdaccioConfig);
+
+    expect(config.scope).toBe("openid");
+  });
+
+  describe("rejects", () => {
+    /** The message the validation wrote, which names the rule that fired. */
+    let logged: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      logged = vi.spyOn(logger, "error");
+      vi.spyOn(process, "exit").mockImplementation(() => {
+        throw new Error("process.exit called");
+      });
+      vi.spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    function loggerMessage(): string {
+      return String((logged.mock.calls.at(-1)?.[0] as { message?: string })?.message ?? "");
+    }
+
+    it.each([
+      ["openid", "openid"],
+      ["offline_access", "offline_access"],
+      ["read:org openid", "openid"],
+      ["read:org offline_access", "offline_access"],
+    ])("the scope %s, which the flow cannot honour", (scope, rejected) => {
+      const config = new ParsedPluginConfig({ ...githubConfig, scope }, mockVerdaccioConfig);
+
+      expect(() => config.scope).toThrow("process.exit called");
+      expect(loggerMessage()).toContain(`cannot request ${rejected} from GitHub`);
+    });
+
+    it("accepts a GitHub Enterprise Server host", () => {
+      const config = new ParsedPluginConfig(
+        { ...githubConfig, "provider-host": "https://github.example.com" },
+        mockVerdaccioConfig,
+      );
+
+      expect(config.providerHost).toBe("https://github.example.com");
+    });
+  });
+
+  it("leaves those scopes alone for the OpenID flow", () => {
+    const config = new ParsedPluginConfig({ ...mockConfig, scope: "openid offline_access" }, mockVerdaccioConfig);
+
+    expect(config.scope).toBe("openid offline_access");
   });
 });

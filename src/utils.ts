@@ -48,16 +48,13 @@ export function safeUrl(backUrl: string, fallback = "/"): string {
     return escapeHtml(value);
   }
 
-  try {
-    const url = new URL(value);
+  const url = parseUrl(value);
 
-    if (url.protocol === "http:" || url.protocol === "https:") {
-      return escapeHtml(value);
-    }
-  } catch {
-    // Not an absolute URL, and not a relative path either.
+  if (url && isHttpUrl(url)) {
+    return escapeHtml(value);
   }
 
+  // Not an absolute URL, and not a relative path either.
   return fallback;
 }
 
@@ -126,6 +123,34 @@ export function isNull(value: unknown): value is null {
  */
 export function stripTrailingSlashes(value: string): string {
   return value.replace(/\/+$/, "");
+}
+
+/**
+ * Parse a URL without throwing: an unparsable value is reported as undefined.
+ *
+ * The two-argument form resolves a possibly relative value against a base;
+ * a leading slash on the input resets to the host root.
+ *
+ * @param input the value to parse
+ * @param base the base for a relative input
+ * @returns the parsed URL, or undefined when the value does not parse
+ */
+export function parseUrl(input: string, base?: string): URL | undefined {
+  try {
+    return base === undefined ? new URL(input) : new URL(input, base);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Check whether a URL uses HTTP or HTTPS.
+ *
+ * @param url the URL to check
+ * @returns whether the protocol is `http:` or `https:`
+ */
+export function isHttpUrl(url: URL): boolean {
+  return url.protocol === "http:" || url.protocol === "https:";
 }
 
 /**
@@ -286,24 +311,44 @@ export function describeProxyConfig(resolved: ProxyConfig): ProxyConfig | undefi
  * @returns the value with its password hidden, or "***" for an unreadable value containing "@"
  */
 export function redactUrlCredentials(value: string): string {
-  try {
-    const url = new URL(value);
+  const url = parseUrl(value);
 
-    // Without a host the value is not a URL this code can read safely:
-    // `user:s3cret@proxy` parses with `user:` as its scheme.
-    if (url.host === "") throw new Error("not a proxy URL");
-
-    if (url.password) {
-      url.password = "***";
-
-      return url.toString();
-    }
-
-    // A user name without a password is not a secret, and an `@` elsewhere
-    // (path, query) is not a credential either.
-    return value;
-  } catch {
-    // Not a URL: nothing safe can be picked out of it, so only say it is set.
+  // Without a host the value is not a URL this code can read safely:
+  // `user:s3cret@proxy` parses with `user:` as its scheme. An unparsable
+  // value says nothing safe either, so only say it is set.
+  if (!url || url.host === "") {
     return value.includes("@") ? "***" : value;
   }
+
+  if (url.password) {
+    url.password = "***";
+
+    return url.toString();
+  }
+
+  // A user name without a password is not a secret, and an `@` elsewhere
+  // (path, query) is not a credential either.
+  return value;
+}
+
+/**
+ * Read the JSON body of a response as a plain object.
+ *
+ * A body that is not a plain object (including `null`, an array and a scalar,
+ * or a body that does not parse) is rejected with the message the caller
+ * gives, so the protocol never reads a field from a shape it does not
+ * understand.
+ *
+ * @param response the response to read
+ * @param unexpected the message for anything that is not a plain object
+ * @returns the body as a plain object
+ */
+export async function readJsonObject(response: Response, unexpected: string): Promise<Record<string, unknown>> {
+  const body: unknown = await response.json().catch(() => undefined);
+
+  if (!isPlainObject(body)) {
+    throw new Error(unexpected);
+  }
+
+  return body;
 }

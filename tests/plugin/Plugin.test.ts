@@ -4,6 +4,7 @@ import { errorUtils } from "@verdaccio/core";
 import type { AuthPackageAllow, RemoteUser } from "@verdaccio/types";
 
 import { createTransport } from "@/transport";
+import { GithubAuthProvider, OpenIDConnectAuthProvider } from "@/server/openid";
 import { Plugin } from "@/server/plugin/Plugin";
 
 // Mock dependencies
@@ -548,5 +549,60 @@ describe("Plugin permission methods", () => {
       expect(err?.message).toBe("user test-user is not authenticated");
       expect(user).toBe(false);
     });
+  });
+});
+
+describe("Plugin provider selection", () => {
+  function build(pluginConfig: any): Plugin {
+    return new Plugin(pluginConfig, {
+      config: {
+        secret: "test-secret",
+        packages: {},
+        http_proxy: undefined,
+        https_proxy: undefined,
+        no_proxy: undefined,
+      },
+      logger: {
+        child: vi.fn().mockReturnThis(),
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+        debug: vi.fn(),
+        trace: vi.fn(),
+        fatal: vi.fn(),
+      },
+    } as any);
+  }
+
+  const base = { "client-id": "test-client", "client-secret": "test-secret" };
+
+  it("builds the GitHub provider for provider-type github", () => {
+    const plugin = build({ ...base, "provider-type": "github" });
+
+    try {
+      expect((plugin as any).provider).toBeInstanceOf(GithubAuthProvider);
+    } finally {
+      plugin.unregisterSignalHandlers();
+    }
+  });
+
+  it("builds the OpenID provider when no provider type is set", () => {
+    const plugin = build({ ...base, "provider-host": "https://example.com" });
+
+    try {
+      expect((plugin as any).provider).toBeInstanceOf(OpenIDConnectAuthProvider);
+    } finally {
+      plugin.unregisterSignalHandlers();
+    }
+  });
+
+  it("builds the OpenID provider for provider-type gitlab", () => {
+    const plugin = build({ ...base, "provider-host": "https://example.com", "provider-type": "gitlab" });
+
+    try {
+      expect((plugin as any).provider).toBeInstanceOf(OpenIDConnectAuthProvider);
+    } finally {
+      plugin.unregisterSignalHandlers();
+    }
   });
 });

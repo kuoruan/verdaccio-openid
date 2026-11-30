@@ -976,6 +976,44 @@ describe("OpenIDConnectAuthProvider", () => {
       ]);
     });
 
+    it("follows a next relation that is not the first entry", async () => {
+      server.use(
+        http.get(groupsPath, ({ request }) => {
+          const url = checkGroupsRequest(request, "gitlab-access-token");
+          if (url.searchParams.get("page") === "2") return HttpResponse.json(groupPage2);
+          return HttpResponse.json(groupPage1, {
+            headers: {
+              link: `<${groupsPath}?page=1>; rel="prev", <${groupsPath}?all_available=false&per_page=100&page=2>; rel="next"`,
+            },
+          });
+        }),
+      );
+
+      await expect(fetchGitlabGroups("https://provider.example.com", "gitlab-access-token")).resolves.toEqual([
+        "gitlab-group1",
+        "team/gitlab-group2",
+        "someone-else/gitlab-group3",
+      ]);
+    });
+
+    it("ignores a prev relation listed before the next one", async () => {
+      server.use(
+        http.get(groupsPath, ({ request }) => {
+          const url = checkGroupsRequest(request, "gitlab-access-token");
+          if (url.searchParams.get("page") === "2") return HttpResponse.json(groupPage2);
+          return HttpResponse.json(groupPage1, {
+            headers: { link: `<${groupsPath}?page=0>; rel="prev", <${groupsPath}?page=2>; rel="next"` },
+          });
+        }),
+      );
+
+      await expect(fetchGitlabGroups("https://provider.example.com", "gitlab-access-token")).resolves.toEqual([
+        "gitlab-group1",
+        "team/gitlab-group2",
+        "someone-else/gitlab-group3",
+      ]);
+    });
+
     it("ends normally when rel=next only appears inside the target URL", async () => {
       server.use(
         http.get(groupsPath, () =>

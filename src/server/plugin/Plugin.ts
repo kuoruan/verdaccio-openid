@@ -13,14 +13,14 @@ import { ERRORS } from "@/server/constants";
 import { debug } from "@/server/debugger";
 import { CliFlow, WebAuthFlow, WebFlow } from "@/server/flows";
 import logger, { setLogger } from "@/server/logger";
-import { OpenIDConnectAuthProvider } from "@/server/openid";
+import { GithubAuthProvider, OpenIDConnectAuthProvider } from "@/server/openid";
 import { createStore } from "@/server/store";
 import type { Store } from "@/server/store/Store";
 import { createTransport, type ProxiedTransport } from "@/transport";
 import { describeProxyConfig, resolveProxyConfig } from "@/utils";
 
 import { AuthCore, type VerifiedUser } from "./AuthCore";
-import type { AuthProvider } from "./AuthProvider";
+import { ProviderType, type AuthProvider } from "./AuthProvider";
 import { PatchHtml } from "./PatchHtml";
 import { ServeStatic } from "./ServeStatic";
 import { getPackageSpec } from "./utils";
@@ -83,7 +83,10 @@ export class Plugin
       throw e;
     }
 
-    const provider = new OpenIDConnectAuthProvider(parsedConfig, store, transport);
+    const provider =
+      parsedConfig.providerType === ProviderType.Github
+        ? new GithubAuthProvider(parsedConfig, store, transport)
+        : new OpenIDConnectAuthProvider(parsedConfig, store, transport);
     const core = new AuthCore(parsedConfig, provider);
 
     this.parsedConfig = parsedConfig;

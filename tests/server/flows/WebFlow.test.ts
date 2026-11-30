@@ -1,4 +1,8 @@
+import { HttpResponse, http } from "msw";
+import { setupServer } from "msw/node";
+
 import { LOGIN_COOKIE_NAMES } from "@/server/constants";
+import { GithubAuthProvider } from "@/server/openid/GithubAuthProvider";
 import type { LoginResult } from "@/server/store/Store";
 import InMemoryStore from "@/server/store/InMemory";
 import { WebFlow } from "@/server/flows/WebFlow";
@@ -239,5 +243,103 @@ describe("WebFlow", () => {
       expect(second.statusCode).toBe(401);
       expect(second.jsonBody).toEqual({ error: "login expired" });
     });
+  });
+});
+
+describe("WebFlow with the GitHub provider", () => {
+  const tokenPath = "https://github.com/login/oauth/access_token";
+  const userPath = "https://api.github.com/user";
+  const teamsPath = "https://api.github.com/user/teams";
+
+  const server = setupServer();
+
+  beforeAll(() => {
+    server.listen({ onUnhandledFrame: "error" });
+  });
+
+  afterEach(() => {
+    server.resetHandlers();
+  });
+
+  afterAll(() => {
+    server.close();
+  });
+
+  it("finishes the login the browser started, with the state the flow generated", async () => {
+    const tokenBodies: string[] = [];
+
+    server.use(
+      http.post(tokenPath, async ({ request }) => {
+        tokenBodies.push(await request.text());
+
+        return HttpResponse.json({ access_token: "gho-access", token_type: "bearer" });
+      }),
+      http.get(userPath, () => HttpResponse.json({ id: 12_345, login: "octocat" })),
+      http.get(teamsPath, () => HttpResponse.json([{ slug: "front-end", organization: { login: "acme" } }])),
+    );
+
+    const state = new InMemoryStore();
+    const provider = new GithubAuthProvider(
+      {
+        providerHost: "https://github.com",
+        scope: "read:org",
+        clientId: "github-client-id",
+        clientSecret: "github-client-secret",
+        secret: "test-secret",
+        urlPrefix: "",
+      } as any,
+      state,
+    );
+    const loginResults = { setLoginResult: vi.fn(async () => {}), takeLoginResult: vi.fn(async () => undefined) };
+    const core = {
+      getUserGroups: () => undefined,
+      authenticate: () => true,
+      filterRealGroups: (_name: string, groups: string[]) => groups,
+      issueUiToken: async () => "UI_TOKEN",
+      issueNpmToken: async () => "NPM_TOKEN",
+    };
+    const flow = new WebFlow({ urlPrefix: "" } as any, core as any, provider, loginResults);
+
+    const authorizeRes = fakeResponse();
+    await flow.authorize(fakeReq(), authorizeRes as any, (() => {}) as any);
+
+    const authorizeUrl = new URL(authorizeRes.redirectedTo!);
+    const flowState = authorizeUrl.searchParams.get("state")!;
+
+    // The callback only passes the flow's own state back, so the provider must
+    // use it instead of generating one of its own.
+    expect(authorizeUrl.origin + authorizeUrl.pathname).toBe("https://github.com/login/oauth/authorize");
+    expect(authorizeUrl.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(cookiesOf(authorizeRes)[LOGIN_COOKIE_NAMES.ui].value).toBe(flowState);
+
+    const verifier = await state.getOpenIDState(flowState, "github");
+    expect(verifier).toHaveLength(43);
+
+    const callbackRes = fakeResponse();
+    await flow.callback(
+      {
+        query: { state: flowState, code: "the-code" },
+        headers: { host: "registry.example.com", cookie: `${LOGIN_COOKIE_NAMES.ui}=${flowState}` },
+        protocol: "https",
+        url: `/-/oauth/callback?state=${flowState}&code=the-code`,
+      } as any,
+      callbackRes as any,
+      (() => {}) as any,
+    );
+
+    expect(callbackRes.statusCode).toBe(302);
+    expect(new URL(callbackRes.redirectedTo!).searchParams.get("code")).toBe(flowState);
+
+    const body = new URLSearchParams(tokenBodies[0]);
+    expect(body.get("code")).toBe("the-code");
+    expect(body.get("code_verifier")).toBe(verifier);
+    expect(body.get("redirect_uri")).toBe("https://registry.example.com/-/oauth/callback");
+
+    expect(loginResults.setLoginResult).toHaveBeenCalledWith(
+      flowState,
+      expect.objectContaining({ username: "octocat", uiToken: "UI_TOKEN", npmToken: "NPM_TOKEN" }),
+    );
+    // The state is consumed, so a replayed callback cannot finish a second login.
+    expect(await state.getOpenIDState(flowState, "github")).toBeUndefined();
   });
 });

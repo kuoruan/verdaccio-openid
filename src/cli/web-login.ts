@@ -10,7 +10,7 @@ import {
 import { AUTH_TOKEN_REGEX, npmLoginPath } from "@/constants";
 import { abortAfter, sleep, startDelay } from "@/timers";
 import { createTransport } from "@/transport";
-import { isNull, isPlainObject, describeProxyConfig, resolveProxyConfig } from "@/utils";
+import { isHttpUrl, isNull, describeProxyConfig, parseUrl, readJsonObject, resolveProxyConfig } from "@/utils";
 
 import logger from "./logger";
 
@@ -259,27 +259,6 @@ function discardBody(response: Response): void {
 }
 
 /**
- * Read the JSON body of a response as an object.
- *
- * A body that is not an object (including `null`, an array and a scalar) is
- * rejected with the message the caller gives, so the protocol never reads a
- * field from a shape it does not understand.
- *
- * @param response the response to read
- * @param unexpected the message for anything that is not an object
- * @returns the body as a plain object
- */
-async function readJsonObject(response: Response, unexpected: string): Promise<Record<string, unknown>> {
-  const body: unknown = await response.json();
-
-  if (!isPlainObject(body)) {
-    throw new Error(unexpected);
-  }
-
-  return body;
-}
-
-/**
  * Resolve a transaction URL against the registry.
  *
  * @param raw the URL the server returned
@@ -287,16 +266,18 @@ async function readJsonObject(response: Response, unexpected: string): Promise<R
  * @returns the parsed and normalized URL
  */
 function resolveUrl(raw: string, registryUrl: URL): URL {
-  try {
-    return new URL(raw, registryUrl.href);
-  } catch {
+  const parsed = parseUrl(raw, registryUrl.href);
+
+  if (!parsed) {
     throw new Error("login request returned an invalid URL");
   }
+
+  return parsed;
 }
 
 /** Require HTTP(S), the registry origin and path prefix, and no credentials. */
 function validateUrl(parsed: URL, registryUrl: URL): void {
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+  if (!isHttpUrl(parsed)) {
     throw new Error("login request returned a URL with an unexpected protocol");
   }
 
