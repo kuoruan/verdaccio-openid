@@ -83,6 +83,8 @@ export const ERRORS = {
   GITHUB_USER_FAILED: "Could not read the GitHub user.",
   GITHUB_TEAMS_FORBIDDEN:
     "GitHub refused the teams request. Check that the app asks for read:org and that the organization has approved it.",
+  GITHUB_ACCESS_DENIED: "The login was not authorized at GitHub. Go back and try again.",
+  GITHUB_AUTHORIZATION_FAILED: "GitHub could not complete the login. Go back and try again.",
   NO_ACCESS_TOKEN_RETURNED: `No "access_token" was returned from the provider`,
   NO_ID_TOKEN_RETURNED: `"openid" scope is requested but no "id_token" was returned from the provider`,
   ID_TOKEN_NOT_FOUND: "No id_token found in the tokens",

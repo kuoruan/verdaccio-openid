@@ -81,12 +81,29 @@ export class GithubAuthProvider implements AuthProvider {
    *
    * @param callbackRequest the request GitHub redirected to
    * @returns the token and the id of the account it belongs to
-   * @throws {URIError} when the callback carries no state, no code, or a state this provider did not issue
+   * @throws {URIError} when GitHub refused the login, or the callback carries no state, no code, or a state this provider did not issue
    */
   async getToken(callbackRequest: Request): Promise<TokenInfo> {
     const url = getFullUrl(this.config.urlPrefix, callbackRequest);
 
-    debug("Receive callback URL, %s", url.toString());
+    // Never log the full callback: it carries the single-use code and state.
+    debug(
+      "Receive GitHub callback (has code: %s, has state: %s)",
+      url.searchParams.has("code"),
+      url.searchParams.has("state"),
+    );
+
+    const errorCode = url.searchParams.get("error");
+
+    if (errorCode) {
+      // Only the error code selects the message. The description rides in the
+      // callback query, so anyone can forge it; it is never shown or logged.
+      debug("GitHub returned error code: %s", errorCode);
+
+      throw new URIError(
+        errorCode === "access_denied" ? ERRORS.GITHUB_ACCESS_DENIED : ERRORS.GITHUB_AUTHORIZATION_FAILED,
+      );
+    }
 
     const state = url.searchParams.get("state");
 

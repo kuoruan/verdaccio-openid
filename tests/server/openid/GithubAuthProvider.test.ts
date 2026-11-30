@@ -257,6 +257,20 @@ describe("GithubAuthProvider", () => {
       expect(stateCalls).toEqual([]);
     });
 
+    it("rejects a denied login without touching the state store", async () => {
+      await expect(
+        provider.getToken(await callback("?error=access_denied&error_description=forged&state=flow-state")),
+      ).rejects.toThrow(ERRORS.GITHUB_ACCESS_DENIED);
+      expect(requests).toEqual([]);
+      expect(stateCalls).toEqual([]);
+    });
+
+    it("rejects other provider errors without echoing the description", async () => {
+      await expect(
+        provider.getToken(await callback("?error=server_error&error_description=forged&state=flow-state")),
+      ).rejects.toThrow(ERRORS.GITHUB_AUTHORIZATION_FAILED);
+    });
+
     it("rejects a token response without an access token", async () => {
       tokenResponse = () => HttpResponse.json({ error: "bad_verification_code" });
 
