@@ -1,5 +1,13 @@
 # verdaccio-openid
 
+## v0.21.1
+
+_发布于 2026-11-30_
+
+### Patch Changes
+
+- `verdaccio` 改为可选 peer 依赖，安装插件时不再下载 Verdaccio。`npx verdaccio-openid` 只安装插件及其自身依赖。
+
 ## v0.21.0
 
 _发布于 2026-11-30_
