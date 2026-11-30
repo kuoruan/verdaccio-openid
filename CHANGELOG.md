@@ -1,5 +1,13 @@
 # verdaccio-openid
 
+## 0.21.1
+
+_Released 2026-11-30_
+
+### Patch Changes
+
+- Mark `verdaccio` as an optional peer dependency, so installing the plugin no longer downloads Verdaccio. `npx verdaccio-openid` now installs only the plugin and its own dependencies.
+
 ## 0.21.0
 
 _Released 2026-11-30_
