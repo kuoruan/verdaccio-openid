@@ -50,13 +50,13 @@
 
 ### `provider-type: github`
 
-设置为 `github` 时，插件用 [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps) 登录用户，并从 [GitHub teams API](https://docs.github.com/en/rest/teams/teams#list-teams-for-the-authenticated-user) 读取用户组。GitHub 不返回 ID token，，因此是带 PKCE 的 OAuth 2.0 流程：`provider-host` 默认为 `https://github.com`，可以省略；要连 GitHub Enterprise Server 就填实例地址。
+设置为 `github` 时，插件用 [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps) 登录用户，并从 [GitHub teams API](https://docs.github.com/en/rest/teams/teams#list-teams-for-the-authenticated-user) 读取用户组。GitHub 不返回 ID token，因此这是带 PKCE 的普通 OAuth 2.0 流程。`provider-host` 默认为 `https://github.com`，可以省略；要连 GitHub Enterprise Server 就填实例地址。
 
 配置步骤：
 
-1. 在拥有该 registry 的组织（或账号）下创建 OAuth App，把 **Authorization callback URL** 填成 `<你的 registry 网址>/-/oauth/callback`。
-2. 把它的 **Client ID** 与 **Client secret** 填入 `client-id` 与 `client-secret`（`read:org` 为默认值，一般保持不变即可）。
-3. 如果组织限制了第三方应用或启用了 SAML SSO，需要在组织侧批准该 App，否则团队读取会被拒绝。
+1. 在拥有该 registry 的组织（或账号）下创建 OAuth App，回调 URL 填 `<你的 registry 网址>/-/oauth/callback`。要同时提供 npm Web Authn 登录，就点 **Add callback URL** 再加上 `<你的 registry 网址>/-/oauth/callback/authn`。不要勾选 **Expire user access tokens**：插件不会刷新 token，勾选后登录 8 小时后就会失效。
+2. 把它的 **Client ID** 与 **Client secret** 填入 `client-id` 与 `client-secret`（`scope` 保持默认 `read:org` 即可，除非需要更大的权限）。
+3. 如果组织限制了第三方应用或启用了 SAML SSO，需要在组织侧批准该 App，否则 GitHub 会拒绝团队读取请求。
 
 ```yaml
 auth:
@@ -70,9 +70,10 @@ auth:
 
 说明：
 
-- 组是 `organization/slug`（`acme/front-end`），不是团队显示名称：显示名称不唯一也不保留，而 slug 是组织与团队 URL 用的标识。读取的是用户直接归属的团队，GitHub 不返回从父团队继承来的团队，因此不会命中。
-- 用户名为 GitHub login，subject 为数字账号 id，改名后仍不变。GitHub 既不发 ID token 也不发 refresh token，因此 `scope` 不能包含 `openid` 或 `offline_access`，`username-claim` 与 `groups-claim` 会被忽略。
-- GitHub token 不过期。安全模式为 AES legacy token 时，npm token 携带 GitHub token，每次请求都会走缓存重新读取账号与团队，因此 GitHub 授权被撤销后至多在缓存有效期（默认 5 分钟）内继续有效。
+- 组是 `organization/slug`（`acme/front-end`），不是团队显示名称：显示名称既不唯一也不保留，而 slug 是组织与团队 URL 用的标识。只读取用户直接归属的团队，GitHub 不返回从父团队继承来的团队，因此不会命中。
+- 用户名为 GitHub login，subject 为数字账号 id，改名后仍不变。GitHub token 不过期。
+- 安全模式为 AES legacy token 时，npm token 携带 GitHub token，每次请求都会走缓存重新读取账号与团队，因此 GitHub 授权被撤销后至多在缓存有效期（默认 5 分钟）内继续有效。
+- GitHub 既不发 ID token 也不发 refresh token，因此 `scope` 不能包含 `openid` 或 `offline_access`，`username-claim` 与 `groups-claim` 会被忽略。
 - GitHub Enterprise Server：把 `provider-host` 填成实例地址（例如 `https://github.example.com`）。OAuth 端点仍在实例本身，REST API 走它的 `/api/v3`。维护者没有实例可验证，若你的版本行为不同请反馈。
 
 ## `keep-passwd-login`

@@ -50,13 +50,13 @@ Requirements:
 
 ### `provider-type: github`
 
-When set to `github`, the plugin logs users in with a [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps) and reads their groups from the [GitHub teams API](https://docs.github.com/en/rest/teams/teams#list-teams-for-the-authenticated-user). GitHub returns no ID token, so this flow is plain OAuth 2.0 with PKCE: `provider-host` defaults to `https://github.com` and may be left out; set it to the GitHub Enterprise Server host to log in against an instance instead.
+When set to `github`, the plugin logs users in with a [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps) and reads their groups from the [GitHub teams API](https://docs.github.com/en/rest/teams/teams#list-teams-for-the-authenticated-user). GitHub returns no ID token, so this flow is plain OAuth 2.0 with PKCE. `provider-host` defaults to `https://github.com` and can be omitted; set it to the GitHub Enterprise Server host to log in against an instance instead.
 
 Set up:
 
-1. Create an OAuth App in the GitHub organization (or on the account) that owns the registry, and set its **Authorization callback URL** to `<your registry>/-/oauth/callback`.
-2. Put its **Client ID** and **Client secret** into `client-id` and `client-secret`. Keep the default `read:org` scope unless you need more.
-3. If your organization restricts third-party applications or uses SAML SSO, approve the app for the organization, otherwise the teams request is refused.
+1. Create an OAuth App in the GitHub organization (or on the account) that owns the registry, with `<your registry>/-/oauth/callback` as the callback URL. To also offer npm Web Authn login, click **Add callback URL** and add `<your registry>/-/oauth/callback/authn`. Leave **Expire user access tokens** unchecked: the plugin does not refresh tokens, so an expiring token stops working 8 hours after login.
+2. Put the app's **Client ID** and **Client secret** into `client-id` and `client-secret`. Leave `scope` at the default `read:org` unless you need wider access.
+3. If your organization restricts third-party applications or uses SAML SSO, approve the app for the organization; otherwise GitHub refuses the teams request.
 
 ```yaml
 auth:
@@ -70,9 +70,10 @@ auth:
 
 Notes:
 
-- Groups are `organization/slug` (`acme/front-end`), not the team display name: a name is neither unique nor reserved, while the slug is what the organization and team URLs use. The user's own teams are read; a team inherited from a parent team is not listed by GitHub, so it is not matched.
-- The username is the GitHub login, and the subject is the numeric account id, which survives a rename. GitHub issues neither an ID token nor a refresh token, so `scope` may not include `openid` or `offline_access`, and `username-claim` and `groups-claim` are ignored.
-- A GitHub token does not expire. When security mode issues AES legacy tokens, the npm token carries the GitHub token, and each request re-reads the account and teams through the cache, so a revoked GitHub authorization stops working within the cache lifetime (5 minutes by default).
+- Groups are `organization/slug` (`acme/front-end`), not the team display name: names are neither unique nor reserved, while the slug is what the organization and team URLs use. Only the user's own teams are read; a team inherited from a parent team is not listed by GitHub, so it is not matched.
+- The username is the GitHub login, and the subject is the numeric account id, which survives a rename. A GitHub token does not expire.
+- When security mode issues AES legacy tokens, the npm token carries the GitHub token, and each request re-reads the account and teams through the cache, so a revoked GitHub authorization stops working within the cache lifetime (5 minutes by default).
+- GitHub issues neither an ID token nor a refresh token, so `scope` may not include `openid` or `offline_access`, and `username-claim` and `groups-claim` are ignored.
 - GitHub Enterprise Server: set `provider-host` to the instance host (for example `https://github.example.com`). The OAuth endpoints stay on the instance, and the REST API is read from its `/api/v3`. The maintainer has no instance to verify against; if your release behaves differently, report back.
 
 ## `keep-passwd-login`
