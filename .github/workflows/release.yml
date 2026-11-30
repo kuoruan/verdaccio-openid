@@ -59,13 +59,20 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Read the next version
+        id: next-version
+        run: |
+          pnpm changeset status --output=release.json
+          echo "version=$(jq -r '.releases[0].newVersion' release.json)" >> "$GITHUB_OUTPUT"
+          rm release.json
+
       - name: Create or update release pull request
         id: release-pr
         uses: changesets/action/version@v2
         with:
           script: pnpm run version
-          commit-message: "chore(release): publish new version"
-          pr-title: "Release verdaccio-openid"
+          commit-message: "chore(release): publish v${{ steps.next-version.outputs.version }}"
+          pr-title: "Release v${{ steps.next-version.outputs.version }}"
 
       # The pull request body is rendered from CHANGELOG.md, which is English
       # only. Add the Chinese section there too, inside markers a re-run replaces.
