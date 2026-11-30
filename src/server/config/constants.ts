@@ -1,3 +1,9 @@
+/** The scope the OpenID flow asks for when none is configured. */
+export const openidDefaultScope = "openid";
+
+/** The claim the OpenID flow reads the username from when none is configured. */
+export const defaultUsernameClaim = "sub";
+
 /** Where github.com serves its OAuth endpoints; a GitHub Enterprise Server host is also accepted. */
 export const githubProviderHost = "https://github.com";
 

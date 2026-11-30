@@ -3,7 +3,13 @@ import type { Config, PackageList, Security } from "@verdaccio/types";
 import { boolean, mixed, object, Schema, string } from "yup";
 
 import { plugin, pluginKey } from "@/constants";
-import { githubDefaultScope, githubForbiddenScopes, githubProviderHost } from "./constants";
+import {
+  defaultUsernameClaim,
+  githubDefaultScope,
+  githubForbiddenScopes,
+  githubProviderHost,
+  openidDefaultScope,
+} from "./constants";
 import { ProviderType } from "@/server/plugin/AuthProvider";
 import {
   type DynamoConfig,
@@ -177,7 +183,7 @@ export default class ParsedPluginConfig implements ConfigHolder {
    */
   public get scope(): string {
     if (this.providerType !== ProviderType.Github) {
-      return this.getConfigValue<string | undefined>("scope", string().optional()) ?? "openid";
+      return this.getConfigValue<string | undefined>("scope", string().optional()) ?? openidDefaultScope;
     }
 
     const scope = this.getConfigValue<string | undefined>("scope", string().optional()) ?? githubDefaultScope;
@@ -199,7 +205,7 @@ export default class ParsedPluginConfig implements ConfigHolder {
   }
 
   public get usernameClaim() {
-    return this.getConfigValue<string | undefined>("username-claim", string().optional()) ?? "sub";
+    return this.getConfigValue<string | undefined>("username-claim", string().optional()) ?? defaultUsernameClaim;
   }
 
   public get groupsClaim() {
